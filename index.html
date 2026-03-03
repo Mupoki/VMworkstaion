@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VMware Workstation Web</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #1e1e1e;
+            color: #e1e1e1;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .sidebar {
+            background-color: #252526;
+            width: 260px;
+            border-right: 1px solid #333;
+        }
+
+        .vm-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .vm-item:hover {
+            background-color: #37373d;
+        }
+
+        .vm-item.active {
+            background-color: #094771;
+            color: white;
+        }
+
+        .main-stage {
+            flex: 1;
+            background-color: #1e1e1e;
+            position: relative;
+        }
+
+        .vm-frame {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none;
+        }
+
+        .vm-frame.active {
+            display: block;
+        }
+
+        .modal {
+            background-color: rgba(0,0,0,0.7);
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background-color: #2d2d2d;
+            padding: 24px;
+            border-radius: 8px;
+            width: 400px;
+            border: 1px solid #444;
+        }
+
+        .os-option {
+            background: #3d3d3d;
+            padding: 10px;
+            margin: 5px 0;
+            border-radius: 4px;
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+        }
+
+        .os-option:hover {
+            background: #505050;
+        }
+
+        .toolbar {
+            background-color: #333333;
+            padding: 5px 15px;
+            display: flex;
+            gap: 20px;
+            font-size: 13px;
+            border-bottom: 1px solid #444;
+        }
+    </style>
+</head>
+<body class="flex flex-col">
+
+    <!-- Top Menu Bar -->
+    <div class="toolbar text-gray-300">
+        <span>File</span>
+        <span>Edit</span>
+        <span>View</span>
+        <span>VM</span>
+        <span>Tabs</span>
+        <span>Help</span>
+    </div>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- Sidebar -->
+        <div class="sidebar flex flex-col">
+            <div class="p-4 border-bottom border-gray-700 font-bold text-sm text-gray-400 uppercase tracking-wider">
+                Library
+            </div>
+            <div id="vmList" class="flex-1 overflow-y-auto">
+                <!-- VMs go here -->
+            </div>
+            <button onclick="openModal()" class="m-4 bg-blue-600 hover:bg-blue-500 text-white py-2 rounded text-sm font-medium">
+                + Create New Virtual Machine
+            </button>
+        </div>
+
+        <!-- Main Viewing Area -->
+        <div class="main-stage" id="mainStage">
+            <div id="welcomeScreen" class="flex flex-col items-center justify-center h-full text-gray-500">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-24 w-24 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                <h1 class="text-2xl font-light">Select a Virtual Machine to Start</h1>
+                <p class="mt-2 text-sm">Or click "Create New" to add a new OS.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal for New VM -->
+    <div id="newVmModal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-xl font-bold mb-4">New Virtual Machine Wizard</h2>
+            <p class="text-sm text-gray-400 mb-4">Select an Operating System to install:</p>
+            
+            <div id="osChoices">
+                <button class="os-option" onclick="addVM('Windows 11', 'https://win11.blueedge.me/')">Windows 11</button>
+                <button class="os-option" onclick="addVM('Windows 10', 'https://win-10.vercel.app/')">Windows 10</button>
+                <button class="os-option" onclick="addVM('Windows XP', 'https://xp.quenq.com/')">Windows XP</button>
+                <button class="os-option" onclick="addVM('Windows 98', 'https://98.js.org/')">Windows 98</button>
+                <button class="os-option" onclick="addVM('Windows 96', 'https://windows96.net/')">Windows 96</button>
+                <button class="os-option" onclick="addVM('macOS', 'https://www.macos-web.app/')">macOS</button>
+                <button class="os-option" onclick="addVM('Windows 12', 'https://tjy-gitnub.github.io/win12/desktop.html')">Windows 12</button>
+                <button class="os-option" onclick="addVM('Linux', 'https://vivek9patel.github.io/')">Linux</button>
+            </div>
+
+            <button onclick="closeModal()" class="mt-6 w-full py-2 bg-gray-600 rounded">Cancel</button>
+        </div>
+    </div>
+
+    <script>
+        const vms = [];
+        let activeVmId = null;
+
+        function openModal() {
+            document.getElementById('newVmModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('newVmModal').style.display = 'none';
+        }
+
+        function addVM(name, url) {
+            const id = 'vm-' + Date.now();
+            const newVm = { id, name, url };
+            vms.push(newVm);
+            
+            updateSidebar();
+            createIframe(newVm);
+            switchVM(id);
+            closeModal();
+        }
+
+        function updateSidebar() {
+            const list = document.getElementById('vmList');
+            list.innerHTML = '';
+            
+            vms.forEach(vm => {
+                const div = document.createElement('div');
+                div.className = `vm-item ${vm.id === activeVmId ? 'active' : ''}`;
+                div.onclick = () => switchVM(vm.id);
+                div.innerHTML = `
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1H3a1 1 0 01-1-1v-2zm7 0a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1h-2a1 1 0 01-1-1v-2zm7 0a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 01-1 1h-2a1 1 0 01-1-1v-2z"></path></svg>
+                    <span class="text-sm">${vm.name}</span>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function createIframe(vm) {
+            const stage = document.getElementById('mainStage');
+            const iframe = document.createElement('iframe');
+            iframe.id = 'frame-' + vm.id;
+            iframe.src = vm.url;
+            iframe.className = 'vm-frame';
+            stage.appendChild(iframe);
+        }
+
+        function switchVM(id) {
+            activeVmId = id;
+            document.getElementById('welcomeScreen').style.display = 'none';
+            
+            // Hide all frames
+            const frames = document.querySelectorAll('.vm-frame');
+            frames.forEach(f => f.classList.remove('active'));
+            
+            // Show selected frame
+            const activeFrame = document.getElementById('frame-' + id);
+            if (activeFrame) activeFrame.classList.add('active');
+            
+            updateSidebar();
+        }
+
+        // Close modal if clicking outside
+        window.onclick = function(event) {
+            const modal = document.getElementById('newVmModal');
+            if (event.target == modal) closeModal();
+        }
+    </script>
+</body>
+</html>
